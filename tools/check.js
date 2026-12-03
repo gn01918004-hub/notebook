@@ -19,6 +19,13 @@ for (const g of 歷史沿革) for (const x of g.項目) {
 }
 for (const l of 法規函釋) for (const r of l.條文 || []) if (!art(r)) bad.push(l.id + ' 條文 ' + r);
 for (const l of 法規函釋) if (l.類型 !== '法規' && !l.層級) bad.push('缺層級 ' + l.id);
+const file = (p, who) => { if (p && !fs.existsSync(p)) bad.push(who + ' 找不到檔案 ' + p); };
+for (const b of 業務) for (const g of b.圖解 || []) { file(g.檔案, b.id); for (const f of g.圖) file(f.src, b.id); }
+if (typeof 操作手冊 !== 'undefined') {
+  if (new Set(操作手冊.map(m => m.id)).size !== 操作手冊.length) bad.push('操作手冊 duplicate id');
+  for (const m of 操作手冊) { file(m.檔案, m.id); for (const i of m.業務 || []) if (!bids.has(i)) bad.push('手冊 ' + m.id + ' 業務 ' + i);
+    for (const c of m.章節) for (const f of c.圖 || []) file(f.src, m.id); }
+}
 const orphan = 法規函釋.filter(l => l.類型 !== '法規' && !沿革.some(t => t.項目.includes(l.id))).map(l => l.id);
 if (ids.size !== 法規函釋.length || bids.size !== 業務.length || new Set(沿革.map(t => t.id)).size !== 沿革.length) bad.push('duplicate id');
 console.log('業務', 業務.length, '函釋', 法規函釋.length, '沿革', 沿革.length, '歷史法規', 歷史法規全文.length);
