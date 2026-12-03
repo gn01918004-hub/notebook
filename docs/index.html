@@ -133,6 +133,17 @@
   .toolbar { float: right; }
   .toolbar button { font: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; cursor: pointer; }
   .banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  .key.hl { background: var(--warn-soft); border-left: 4px solid var(--warn); }
+  .key.hl b.lbl { color: var(--warn); }
+  .key.hl li { margin: 4px 0; }
+  .key.hl li b { color: var(--warn); }
+  .figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 10px 0; }
+  .figs figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .figs img { display: block; width: 100%; height: auto; background: #fff; }
+  .figs figcaption { font-size: 13px; padding: 6px 10px; color: var(--muted, inherit); }
+  .figs.doc { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .sect { margin: 18px 0; }
+  .sect h3 { margin: 0 0 4px; font-size: 17px; }
   @media (max-width: 760px) {
     .layout { display: block; }
     #menuBtn { display: inline-block; }
@@ -172,6 +183,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const list = (arr, tag = 'ul') => `<${tag}>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</${tag}>`;
 const paras = t => String(t || '').split('\n').map(p => `<p>${esc(p)}</p>`).join('');
 const byId = (arr, id) => arr.find(x => x.id === id);
+const 手冊表 = typeof 操作手冊 === 'undefined' ? [] : 操作手冊;
+/* 項目開頭【標題】轉成粗體 */
+const keyList = arr => `<ul>${arr.map(x => `<li>${esc(x).replace(/^【(.+?)】/, '<b>$1</b>　')}</li>`).join('')}</ul>`;
+const figs = (arr, cls = '') => `<div class="figs ${cls}">${arr.map(f => `<figure><a href="${esc(f.src)}" target="_blank" rel="noopener" title="開新分頁看大圖"><img loading="lazy" src="${esc(f.src)}" alt="${esc(f.說明 || '')}"></a>${f.說明 ? `<figcaption>${esc(f.說明)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+const pdfBtn = f => f ? `<a class="btn" href="${esc(f)}" target="_blank" rel="noopener">原檔 PDF</a>` : '';
 const href = (...p) => '#' + p.map(encodeURIComponent).join('/');
 const groups = [...new Set(業務.map(b => b.分類))];
 const 現行法規 = typeof 法規全文 === 'undefined' ? [] : 法規全文;
@@ -253,7 +269,7 @@ function renderNav(active) {
   h += 現行法規.map(L => `<a href="${artHref(L.id)}"${on('法規全文/' + L.id)}>${esc(L.名稱)}</a>`).join('');
   h += 法規函釋.filter(l => l.類型 === '法規').map(l => `<a href="${href('法規', l.id)}"${on('法規/' + l.id)}>${esc(l.名稱.replace(/（.*?）/g, ''))}</a>`).join('');
   h += `<a href="#歷史法規"${on('歷史法規') || (active || '').startsWith('法規全文/h') ? ' class="on"' : ''}>歷史法規沿革</a>`;
-  h += `<div class="sec">其他</div><a href="#小工具"${on('小工具')}>小工具</a><a href="#共作區"${on('共作區')}>共作區（投稿・經驗分享）</a>`;
+  h += `<div class="sec">其他</div><a href="#小工具"${on('小工具')}>小工具</a>${手冊表.length ? `<a href="#手冊"${on('手冊')}>操作手冊</a>` : ''}<a href="#共作區"${on('共作區')}>共作區（投稿・經驗分享）</a>`;
   if (次要分類.length) h += `<details class="minor"${次要分類.some(c => active === '沿革/' + c) ? ' open' : ''}><summary>其他函釋</summary>${次要分類.map(catLink).join('')}</details>`;
   $('#nav').innerHTML = h;
   $('#nav').classList.remove('open');
@@ -296,6 +312,7 @@ function renderItem(b) {
   const topics = 沿革表.filter(t => (t.業務 || []).includes(b.id) || t.項目.some(i => lawIds.includes(i) && i !== '收費標準'));
   const tools = (b.工具 || []).map(id => byId(小工具, id)).filter(Boolean);
   const rel = (b.相關業務 || []).map(id => byId(業務, id)).filter(Boolean);
+  const manuals = 手冊表.filter(m => (m.業務 || []).includes(b.id));
   const missing = [['文件', b.文件], ['作業步驟', b.步驟], ['注意事項', b.注意], ['收費', b.收費]].filter(([, v]) => !v || !v.length).map(([k]) => k);
   const fees = b.收費 && b.收費.length ? `<div class="fees">${b.收費.map(f => `<div class="fee"><b>${esc(f.項目)}</b>${list(f.內容)}</div>`).join('')}</div>` : '';
   $('#main').innerHTML = `
@@ -304,10 +321,13 @@ function renderItem(b) {
       <span class="tag">${esc(b.分類)}</span>
       <h2>${esc(b.名稱)}</h2>
       ${b.簡介 ? `<p class="lead">${esc(b.簡介)}</p>` : ''}
+      ${b.重點 && b.重點.length ? `<div class="key hl"><b class="lbl">特別注意</b>${keyList(b.重點)}</div>` : ''}
       ${b.注意 && b.注意.length ? `<div class="key"><b class="lbl">注意事項</b>${list(b.注意)}</div>` : ''}
       ${b.步驟 && b.步驟.length ? `<h4>作業步驟</h4>${list(b.步驟, 'ol')}` : ''}
       ${b.文件 && b.文件.length ? `<h4>文件</h4>${list(b.文件)}` : ''}
       ${b.經驗 && b.經驗.length ? `<h4>實務經驗與案例</h4>${list(b.經驗)}` : ''}
+      ${b.圖解 && b.圖解.length ? `<h4>圖解</h4>${b.圖解.map((g, i) => `<details class="fold"${i ? '' : ' open'}><summary>${esc(g.標題)} <span class="meta">（${g.圖.length} 張，點圖看大圖）</span></summary><div>${g.檔案 ? `<p>${pdfBtn(g.檔案)}</p>` : ''}${figs(g.圖)}</div></details>`).join('')}` : ''}
+      ${manuals.length ? `<h4>操作手冊</h4><div class="grid">${manuals.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div>` : ''}
       ${fees ? `<h4>收費</h4>${fees}` : ''}
       ${topics.length ? `<h4>相關函釋沿革</h4>${topics.map(t => `<a class="tile" style="margin-bottom:8px" href="${href('沿革', t.分類, t.id)}">${esc(t.名稱)}<small>現行：${esc(t.現行)}</small></a>`).join('')}` : ''}
       ${arts.length || laws.length ? `<details class="fold"><summary>法令依據 <span class="meta">（條文 ${arts.length}、函釋與法規 ${laws.length}；點開查看）</span></summary><div>
@@ -432,6 +452,23 @@ function renderCollab() {
   </div>`;
 }
 
+/* ---------- 操作手冊 ---------- */
+function renderManual(m) {
+  const biz = (m.業務 || []).map(i => byId(業務, i)).filter(Boolean);
+  $('#main').innerHTML = `<div class="card">
+    <span class="tag">操作手冊・${esc(m.分類)}</span><h2>${esc(m.名稱)}</h2>
+    <p class="lead">${esc(m.說明)}</p>
+    <p>${m.網址 ? `<a class="btn primary" href="${esc(m.網址)}" target="_blank" rel="noopener">開啟網站</a> ` : ''}${pdfBtn(m.檔案)}</p>
+    ${biz.length ? `<p class="meta">相關作業指引：${biz.map(b => `<a href="${href(b.id)}">${esc(b.名稱)}</a>`).join('、')}</p>` : ''}
+    ${m.章節.length > 2 ? `<ol class="meta">${m.章節.map((c, i) => `<li><a href="#sec-${i}" onclick="event.preventDefault();document.getElementById('sec-${i}').scrollIntoView()">${esc(c.標題)}</a></li>`).join('')}</ol>` : ''}
+    ${m.章節.map((c, i) => `<div class="sect" id="sec-${i}"><h4>${i + 1}. ${esc(c.標題)}</h4>${list(c.內容 || [])}${c.圖 && c.圖.length ? figs(c.圖, 'doc') : ''}</div>`).join('')}
+    <p class="meta">截圖取自原手冊，詳細操作以原檔 PDF 為準。</p>
+  </div>`;
+}
+function renderManuals() {
+  $('#main').innerHTML = `<div class="card"><h2>操作手冊</h2><div class="grid">${手冊表.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div></div>`;
+}
+
 function renderTools() {
   $('#main').innerHTML = `<div class="card"><h2>小工具</h2><div class="grid">${小工具.map(toolTile).join('')}</div></div>`;
 }
@@ -439,7 +476,7 @@ function renderTools() {
 /* ---------- 搜尋 ---------- */
 function textOf(o) {
   if (Array.isArray(o)) return o.map(textOf).join('　');
-  if (o && typeof o === 'object') return Object.entries(o).filter(([k]) => !['id', '連結', '工具', '法規', '相關業務', '條文', '項目', '業務'].includes(k)).map(([, v]) => textOf(v)).join('　');
+  if (o && typeof o === 'object') return Object.entries(o).filter(([k]) => !['id', '連結', '工具', '法規', '相關業務', '條文', '項目', '業務', 'src', '檔案', '網址'].includes(k)).map(([, v]) => textOf(v)).join('　');
   return String(o ?? '');
 }
 /* 智慧搜尋：同義詞擴充＋錯字容忍（二字詞比對）＋相關度排序 */
@@ -457,6 +494,7 @@ function buildIndex() {
   for (const l of 法規函釋) add('函釋與法規', (l.日期 ? rocDate(l.日期) + ' ' : '') + l.名稱, textOf(l), l.類型 === '法規' ? href('法規', l.id) : href('函釋', l.id), { law: l });
   for (const L of 法規表) for (const a of L.條) add('法規條文', L.名稱 + ' ' + artLabel(a.號), (a.標題 || '') + ' ' + a.內容, artHref(L.id, a.號), { old: L.歷史 });
   for (const t of 小工具) add('小工具', t.名稱, textOf(t), null, { tool: t });
+  for (const m of 手冊表) add('操作手冊', m.名稱, textOf(m) + '　操作手冊　使用手冊', href('手冊', m.id));
   return idx;
 }
 function expandTerms(q) {
@@ -515,7 +553,7 @@ function renderSearch(q) {
   $('#main').innerHTML = `<div class="card"><h2>搜尋：${esc(q)}</h2>
     ${extraWords.length ? `<p class="meta">也一併搜尋：${extraWords.slice(0, 8).map(esc).join('、')}</p>` : ''}
     ${!shown.length ? '<p class="meta">找不到相關內容。可以換個說法（例如「保登」→「保存登記」），或用空白分隔多個關鍵字。</p>' : !anyExact ? '<p class="banner">沒有完全符合的內容，以下是最接近的結果。</p>' : ''}
-    ${block('作業指引', 10)}${block('函釋沿革', 10)}${block('函釋與法規', 20)}${block('法規條文', 20)}
+    ${block('作業指引', 10)}${block('操作手冊', 5)}${block('函釋沿革', 10)}${block('函釋與法規', 20)}${block('法規條文', 20)}
     ${tools.length ? `<h4>小工具</h4><div class="grid">${tools.map(toolTile).join('')}</div>` : ''}
   </div>`;
 }
@@ -532,7 +570,7 @@ function route() {
   else if (L) active = '法規全文/' + L.id;
   else if (law) active = '法規/' + law.id;
   else if (id === '沿革') active = '沿革/' + (sub || 沿革分類[0]);
-  else if (['函釋', '歷史法規', '小工具', '共作區'].includes(id)) active = id;
+  else if (['函釋', '歷史法規', '小工具', '共作區', '手冊'].includes(id)) active = id;
   renderNav(active);
   window.scrollTo(0, 0);
   if (b) renderItem(b);
@@ -542,6 +580,8 @@ function route() {
   else if (id === '函釋' || id === '法規函釋') renderAllRulings(sub);
   else if (id === '歷史法規') renderHistory();
   else if (id === '小工具') renderTools();
+  else if (id === '手冊' && byId(手冊表, sub)) renderManual(byId(手冊表, sub));
+  else if (id === '手冊') renderManuals();
   else if (id === '共作區') renderCollab();
   else renderHome();
 }
