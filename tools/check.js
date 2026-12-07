@@ -43,4 +43,22 @@ const orphan = 法規函釋.filter(l => l.類型 !== '法規' && !沿革.some(t 
 if (ids.size !== 法規函釋.length || bids.size !== 業務.length || new Set(沿革.map(t => t.id)).size !== 沿革.length) bad.push('duplicate id');
 console.log('業務', 業務.length, '函釋', 法規函釋.length, '沿革', 沿革.length, '歷史法規', 歷史法規全文.length);
 console.log('未歸入沿革的函釋：', orphan.join('、') || '無');
-console.log('problems', bad);`);
+for (const b of 業務) if (b.收費同 && !業務.some(x => x.id === b.收費同)) bad.push(b.id + ' 收費同 ' + b.收費同);
+console.log('problems', bad);
+// ---- 建議（不算錯誤，每次整理後看一下要不要補） ----
+const warn = [];
+const names = new Set([...業務.map(b => b.名稱), ...沿革.map(t => t.名稱), ...法規函釋.map(l => l.名稱), ...(typeof 業務大類 !== 'undefined' ? 業務大類.flatMap(g => [g.名稱, ...g.項目.filter(i => typeof i !== 'string').map(i => i.子類)]) : []), ...(typeof 操作手冊 !== 'undefined' ? 操作手冊.map(m => m.名稱) : [])]);
+const bizText = b => JSON.stringify(b);
+for (const b of 業務) {
+  if (b.分類 === '共通事項') continue;
+  const miss = [];
+  if (!b.流程) miss.push('流程圖');
+  if (!b.步驟 && !b.流程) miss.push('作業步驟');
+  if (!b.文件) miss.push('應備文件');
+  if (!b.收費 && !b.收費同) miss.push('收費');
+  if (!b.注意 && !b.重點) miss.push('注意事項');
+  if (miss.length) warn.push('缺 ' + miss.join('、') + '：' + b.id);
+  for (const m of bizText(b).matchAll(/見「([^」]+)」/g)) if (!names.has(m[1])) warn.push('引用名稱對不上：' + b.id + ' 見「' + m[1] + '」');
+}
+for (const t of 沿革) for (const m of JSON.stringify(t).matchAll(/見「([^」]+)」/g)) if (!names.has(m[1]) && !names.has(m[1] + '（苗栗縣）')) warn.push('引用名稱對不上：沿革 ' + t.id + ' 見「' + m[1] + '」');
+console.log('建議（' + warn.length + '）：\\n  ' + (warn.join('\\n  ') || '無'));`);
