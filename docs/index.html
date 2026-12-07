@@ -176,6 +176,16 @@
   .fbr div b { display: block; color: var(--text); }
   .farrow { color: var(--accent); font-size: 20px; line-height: 1.3; }
   .entry-tile b { display: block; font-size: 16px; }
+  nav a.cat { font-weight: bold; margin-top: 6px; }
+  nav .ring { margin: 0 0 6px 12px; padding-left: 4px; border-left: 2px solid var(--line); }
+  .fbr a.flink, .fstep a.flink { display: inline-block; margin-top: 4px; font-size: 13px; }
+  .fstep .flinks { margin-top: 4px; }
+  .fstep .flinks a { margin: 0 4px; }
+  .common { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 8px; font-size: 14px; }
+  .common b { color: var(--muted); font-weight: normal; }
+  .cat-h { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 6px; }
+  .cat-h a { font-size: 17px; font-weight: bold; text-decoration: none; }
+  .cat-h small { color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) {
     .layout { display: block; }
     #menuBtn { display: inline-block; }
@@ -221,11 +231,19 @@ const keyList = arr => `<ul>${arr.map(x => `<li>${esc(x).replace(/^【(.+?)】/,
 const figs = (arr, cls = '') => `<div class="figs ${cls}">${arr.map(f => `<figure><a href="${esc(f.src)}" target="_blank" rel="noopener" title="開新分頁看大圖"><img loading="lazy" src="${esc(f.src)}" alt="${esc(f.說明 || '')}"></a>${f.說明 ? `<figcaption>${esc(f.說明)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 const pdfBtn = f => f ? `<a class="btn" href="${esc(f)}" target="_blank" rel="noopener">原檔 PDF</a>` : '';
 const href = (...p) => '#' + p.map(encodeURIComponent).join('/');
-const groups = [...new Set(業務.map(b => b.分類))];
+const 大類表 = typeof 業務大類 === 'undefined' ? [{ 名稱: '作業指引', 項目: 業務.map(b => b.id) }] : 業務大類;
+const 共通 = typeof 共通事項 === 'undefined' ? { 辦理: [], 收費: [] } : 共通事項;
+/* 大類的項目：{b} 單一業務，或 {子類, bs} 一組 */
+const itemsOf = g => g.項目.map(it => typeof it === 'string' ? { b: byId(業務, it) } : { 子類: it.子類, bs: it.業務.map(i => byId(業務, i)).filter(Boolean) }).filter(x => x.b || x.子類);
+const placeOf = id => { for (const g of 大類表) for (const it of g.項目) { if (it === id) return { g }; if (typeof it !== 'string' && it.業務.includes(id)) return { g, sub: it.子類 }; } return {}; };
+const subPlace = name => { for (const g of 大類表) for (const it of g.項目) if (typeof it !== 'string' && it.子類 === name) return { g, it }; return null; };
+const scopeIds = name => { const g = 大類表.find(x => x.名稱 === name); if (g) return g.項目.flatMap(it => typeof it === 'string' ? [it] : it.業務); const p = subPlace(name); return p ? p.it.業務 : []; };
+const bizBtns = ids => ids.map(id => byId(業務, id)).filter(Boolean).map(b => `<a class="btn" href="${href(b.id)}">${esc(b.名稱)}</a>`).join(' ');
 const 入口表 = typeof 入口 === 'undefined' ? [] : 入口;
 const crumb = (...xs) => `<p class="crumb"><a href="#">首頁</a>${xs.map(([t, h]) => ' › ' + (h ? `<a href="${h}">${esc(t)}</a>` : esc(t))).join('')}</p>`;
 /* 流程圖：步驟方塊＋箭頭，判斷步驟可帶分支 */
-const flowChart = steps => `<div class="flow">${steps.map((x, i) => `${i ? '<div class="farrow">↓</div>' : ''}<div class="fstep${x.判斷 ? ' q' : ''}"><b>${x.判斷 ? '◇ ' : ''}${esc(x.標題)}</b>${x.說明 ? `<small>${esc(x.說明)}</small>` : ''}${x.分支 ? `<div class="fbr">${x.分支.map(y => `<div><b>${esc(y.條件)}</b>${esc(y.結果)}</div>`).join('')}</div>` : ''}</div>`).join('')}</div>`;
+const flowLink = id => { const b = byId(業務, id); return b ? `<a class="flink" href="${href(b.id)}">→ ${esc(b.名稱)}</a>` : ''; };
+const flowChart = steps => `<div class="flow">${steps.map((x, i) => `${i ? '<div class="farrow">↓</div>' : ''}<div class="fstep${x.判斷 ? ' q' : ''}"><b>${x.判斷 ? '◇ ' : ''}${esc(x.標題)}</b>${x.說明 ? `<small>${esc(x.說明)}</small>` : ''}${x.分支 ? `<div class="fbr">${x.分支.map(y => `<div><b>${esc(y.條件)}</b>${esc(y.結果)}${y.連結 ? '<br>' + flowLink(y.連結) : ''}</div>`).join('')}</div>` : ''}${x.連結 ? `<div class="flinks">${[].concat(x.連結).map(flowLink).join('')}</div>` : ''}</div>`).join('')}</div>`;
 const 現行法規 = typeof 法規全文 === 'undefined' ? [] : 法規全文;
 const 歷史法規 = typeof 歷史法規全文 === 'undefined' ? [] : 歷史法規全文;
 const 法規表 = [...現行法規, ...歷史法規];
@@ -290,13 +308,18 @@ function renderNav(active) {
   const on = k => active === k ? ' class="on"' : '';
   const grpLink = (h, name, open, isOn, cnt) => `<a href="${h}" class="grp${open ? ' open' : ''}${isOn ? ' on' : ''}">${esc(name)}${cnt != null ? `<span class="cnt">${cnt}</span>` : ''}</a>`;
   const cur = byId(業務, active);
-  const curG = cur ? cur.分類 : active.startsWith('入口/') ? active.slice(3) : null;
   let h = `<a href="#"${on('')}>首頁</a>`;
-  h += `<div class="sec">辦案件</div>`;
-  for (const g of groups) {
-    const bs = 業務.filter(b => b.分類 === g), open = g === curG;
-    h += grpLink(href('入口', g), g, open, active === '入口/' + g, bs.length);
-    if (open) h += `<div class="sub">${bs.map(b => `<a href="${href(b.id)}"${on(b.id)}>${esc(b.名稱)}</a>`).join('')}</div>`;
+  const curSub = cur ? placeOf(cur.id).sub : active.startsWith('入口/') ? active.slice(3) : null;
+  h += `<div class="sec">作業指引</div>`;
+  for (const g of 大類表) {
+    h += `<a class="cat${active === '入口/' + g.名稱 ? ' on' : ''}" href="${href('入口', g.名稱)}">${esc(g.名稱)}</a><div class="ring">`;
+    for (const it of itemsOf(g)) {
+      if (it.b) { h += `<a href="${href(it.b.id)}"${on(it.b.id)}>${esc(it.b.名稱)}</a>`; continue; }
+      const open = it.子類 === curSub;
+      h += grpLink(href('入口', it.子類), it.子類, open, active === '入口/' + it.子類, it.bs.length);
+      if (open) h += `<div class="sub">${it.bs.map(b => `<a href="${href(b.id)}"${on(b.id)}>${esc(b.名稱)}</a>`).join('')}</div>`;
+    }
+    h += `</div>`;
   }
   h += `<div class="sec">查依據</div>`;
   const inTopic = active === '沿革' || active.startsWith('沿革/') || active === '函釋';
@@ -312,8 +335,8 @@ function renderNav(active) {
 }
 
 /* ---------- 首頁 ---------- */
-const entryTile = g => { const e = byId(入口表.map(x => ({ ...x, id: x.分類 })), g); const n = 業務.filter(b => b.分類 === g).length;
-  return `<a class="tile entry-tile" href="${href('入口', g)}"><b>${esc(g)} →</b><small>${esc(e ? e.說明 : '')}（${n} 項）</small></a>`; };
+const entryTile = it => it.b ? `<a class="tile" href="${href(it.b.id)}">${esc(it.b.名稱)}</a>`
+  : `<a class="tile entry-tile" href="${href('入口', it.子類)}"><b>${esc(it.子類)} →</b><small>${it.bs.map(b => esc(b.名稱.replace(/（.*?）/g, ''))).join('、')}</small></a>`;
 function renderHome() {
   $('#main').innerHTML = `
     <div class="card hero">
@@ -322,7 +345,8 @@ function renderHome() {
       <div class="stats"><span><b>${業務.length}</b>項作業指引</span><span><b>${沿革表.length}</b>個沿革主題</span><span><b>${函釋.length}</b>則函釋</span><span><b>${法規表.reduce((n, L) => n + L.條.length, 0)}</b>條法規條文</span></div>
     </div>
     <div class="card"><h3 class="card-h">我要辦什麼？</h3>
-      <div class="grid">${groups.map(entryTile).join('')}</div>
+      ${大類表.map(g => `<div class="cat-h"><a href="${href('入口', g.名稱)}">${esc(g.名稱)} →</a><small>依需求點選、看流程圖</small></div><div class="grid">${itemsOf(g).map(entryTile).join('')}</div>`).join('')}
+      <p class="meta" style="margin-top:12px">每個案件都可能碰到：${bizBtns([...new Set([...共通.辦理, ...共通.收費])])}</p>
     </div>
     <div class="card"><h3 class="card-h">查依據</h3>
       <div class="big">
@@ -357,16 +381,20 @@ function guideHtml(e, path) {
   return h;
 }
 function renderEntry(e, pathStr) {
-  const g = e.分類, bs = 業務.filter(b => b.分類 === g);
+  const g = e.分類, bs = scopeIds(g).map(i => byId(業務, i)).filter(Boolean);
+  const big = 大類表.find(x => x.名稱 === g), sp = subPlace(g);
   const manuals = 手冊表.filter(m => (m.業務 || []).some(i => bs.some(b => b.id === i)));
   const cats = (e.沿革 || []).filter(c => 沿革表.some(t => t.分類 === c));
   let path = (pathStr || '').split('.').filter(x => x !== '').map(Number);
-  $('#main').innerHTML = `<div class="card">${crumb([g])}
-      <span class="tag">整合入口</span><h2>${esc(g)}</h2><p class="lead">${esc(e.說明)}</p>
+  const bTile = b => `<a class="tile" style="margin-bottom:8px" href="${href(b.id)}">${esc(b.名稱)}<small>${esc((b.簡介 || '').slice(0, 70))}${(b.簡介 || '').length > 70 ? '…' : ''}</small></a>`;
+  $('#main').innerHTML = `<div class="card">${sp ? crumb([sp.g.名稱, href('入口', sp.g.名稱)], [g]) : crumb([g])}
+      <span class="tag">${sp ? esc(sp.g.名稱) + '・' : ''}整合入口</span><h2>${esc(g)}</h2><p class="lead">${esc(e.說明)}</p>
       <div class="guide"><b class="lbl">依需求點選，帶你到對應的作業指引</b><div id="guide"></div></div>
+      ${e.流程 ? `<h4>一般流程</h4>${flowChart(e.流程)}` : ''}
+      <div class="common"><b>每個案件都可能碰到：</b>${bizBtns([...new Set([...共通.辦理, ...共通.收費])])}</div>
     </div>
     <div class="card"><h3 class="card-h">這一類的全部作業</h3>
-      ${bs.map(b => `<a class="tile" style="margin-bottom:8px" href="${href(b.id)}">${esc(b.名稱)}<small>${esc((b.簡介 || '').slice(0, 70))}${(b.簡介 || '').length > 70 ? '…' : ''}</small></a>`).join('')}
+      ${big ? itemsOf(big).map(it => it.b ? bTile(it.b) : `<a class="tile entry-tile" style="margin-bottom:8px" href="${href('入口', it.子類)}"><b>${esc(it.子類)} →</b><small>${it.bs.map(b => esc(b.名稱)).join('、')}</small></a>`).join('') : bs.map(bTile).join('')}
       ${manuals.length ? `<h4>操作手冊</h4><div class="grid">${manuals.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div>` : ''}
       ${cats.length ? `<h4>相關函釋沿革</h4><div class="grid">${cats.map(c => tile(href('沿革', c), c, `${沿革表.filter(t => t.分類 === c).length} 個主題`)).join('')}</div>` : ''}
     </div>`;
@@ -407,12 +435,13 @@ function renderItem(b) {
   const tools = (b.工具 || []).map(id => byId(小工具, id)).filter(Boolean);
   const rel = (b.相關業務 || []).map(id => byId(業務, id)).filter(Boolean);
   const manuals = 手冊表.filter(m => (m.業務 || []).includes(b.id));
-  const missing = [['文件', b.文件], ['作業步驟', b.步驟], ['注意事項', b.注意], ['收費', b.收費]].filter(([, v]) => !v || !v.length).map(([k]) => k);
+  const place = placeOf(b.id), isCommon = b.分類 === '共通事項';
+  const missing = isCommon ? [] : [['文件', b.文件], ['作業步驟', b.步驟], ['注意事項', b.注意], ['收費', b.收費]].filter(([, v]) => !v || !v.length).map(([k]) => k);
   const fees = b.收費 && b.收費.length ? `<div class="fees">${b.收費.map(f => `<div class="fee"><b>${esc(f.項目)}</b>${list(f.內容)}</div>`).join('')}</div>` : '';
   $('#main').innerHTML = `
     <div class="card">
       <div class="toolbar"><button onclick="document.querySelectorAll('main details').forEach(d=>d.open=true);print()">列印</button></div>
-      ${crumb([b.分類, href('入口', b.分類)])}<span class="tag">${esc(b.分類)}</span>
+      ${place.g ? crumb([place.g.名稱, href('入口', place.g.名稱)], ...(place.sub ? [[place.sub, href('入口', place.sub)]] : [])) : crumb([b.分類])}<span class="tag">${esc(b.分類)}${place.sub ? '・' + esc(place.sub) : ''}</span>
       <h2>${esc(b.名稱)}</h2>
       ${b.簡介 ? `<p class="lead">${esc(b.簡介)}</p>` : ''}
       ${b.重點 && b.重點.length ? `<div class="key hl"><b class="lbl">特別注意</b>${keyList(b.重點)}</div>` : ''}
@@ -420,10 +449,11 @@ function renderItem(b) {
       ${b.流程 && b.流程.length ? `<h4>流程圖</h4>${flowChart(b.流程)}` : ''}
       ${b.步驟 && b.步驟.length ? `<h4>作業步驟</h4>${list(b.步驟, 'ol')}` : ''}
       ${b.文件 && b.文件.length ? `<h4>文件</h4>${list(b.文件)}` : ''}
+      ${!isCommon && 共通.辦理.length ? `<div class="common"><b>辦理中遇到：</b>${bizBtns(共通.辦理)}</div>` : ''}
       ${b.經驗 && b.經驗.length ? `<h4>實務經驗與案例</h4>${list(b.經驗)}` : ''}
       ${b.圖解 && b.圖解.length ? `<h4>圖解</h4>${b.圖解.map((g, i) => `<details class="fold"${i ? '' : ' open'}><summary>${esc(g.標題)} <span class="meta">（${g.圖.length} 張，點圖看大圖）</span></summary><div>${g.檔案 ? `<p>${pdfBtn(g.檔案)}</p>` : ''}${figs(g.圖)}</div></details>`).join('')}` : ''}
       ${manuals.length ? `<h4>操作手冊</h4><div class="grid">${manuals.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div>` : ''}
-      ${fees ? `<h4>收費</h4>${fees}` : ''}
+      ${fees ? `<h4>收費</h4>${fees}${共通.收費.length ? `<p class="meta">收費相關：${bizBtns(共通.收費.filter(i => i !== b.id))} ${byId(法規函釋, '收費標準') ? `<a class="btn" href="${href('法規', '收費標準')}">收費標準全文</a>` : ''}</p>` : ''}` : ''}
       ${topics.length ? `<h4>相關函釋沿革</h4>${topics.map(t => `<a class="tile" style="margin-bottom:8px" href="${href('沿革', t.分類, t.id)}">${esc(t.名稱)}<small>現行：${esc(t.現行)}</small></a>`).join('')}` : ''}
       ${arts.length || laws.length ? `<details class="fold"><summary>法令依據 <span class="meta">（條文 ${arts.length}、函釋與法規 ${laws.length}；點開查看）</span></summary><div>
         ${arts.map(artRef).join('')}${laws.map(l => lawBlock(l)).join('')}</div></details>` : ''}
