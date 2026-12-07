@@ -144,6 +144,38 @@
   .figs.doc { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
   .sect { margin: 18px 0; }
   .sect h3 { margin: 0 0 4px; font-size: 17px; }
+  nav a.grp::before { content: '▸'; display: inline-block; width: 14px; color: var(--muted); transition: transform .15s; }
+  nav a.grp.open::before { transform: rotate(90deg); }
+  nav a.on.grp::before { color: #fff; }
+  nav .sub { margin: 2px 0 8px 14px; padding-left: 6px; border-left: 2px solid var(--line); font-size: 14px; }
+  nav .sub a { padding: 3px 8px; }
+  nav .subh { margin: 8px 0 2px 8px; font-size: 12px; color: var(--muted); }
+  .crumb { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .crumb a { color: var(--muted); }
+  .guide { border: 2px solid var(--accent); border-radius: 12px; padding: 14px 18px; margin: 14px 0; background: var(--accent-soft); }
+  .guide > b.lbl { display: block; font-size: 13px; color: var(--accent); margin-bottom: 6px; }
+  .gq { margin: 6px 0 12px; }
+  .gq > b { display: block; margin-bottom: 6px; }
+  .gopts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gopt { font: inherit; font-size: 15px; text-align: left; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel); color: var(--text); cursor: pointer; }
+  .gopt:hover { border-color: var(--accent-2); }
+  .gopt.on { background: var(--accent); color: #fff; }
+  .gopts.done .gopt:not(.on) { opacity: .55; }
+  .gres { margin-top: 10px; }
+  .gres .tile.go { border: 2px solid var(--accent); font-weight: bold; }
+  .gres .tile.go small { font-weight: normal; }
+  .gres .key.hl { margin: 8px 0; }
+  .flow { display: flex; flex-direction: column; align-items: center; margin: 10px 0 4px; }
+  .fstep { width: 100%; max-width: 620px; border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; background: var(--panel); text-align: center; }
+  .fstep b { display: block; }
+  .fstep small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .fstep.q { border-color: var(--warn); background: var(--warn-soft); border-radius: 18px; }
+  .fstep.q > b { color: var(--warn); }
+  .fbr { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; text-align: left; }
+  .fbr div { border: 1px dashed var(--warn); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: var(--panel); }
+  .fbr div b { display: block; color: var(--text); }
+  .farrow { color: var(--accent); font-size: 20px; line-height: 1.3; }
+  .entry-tile b { display: block; font-size: 16px; }
   @media (max-width: 760px) {
     .layout { display: block; }
     #menuBtn { display: inline-block; }
@@ -190,6 +222,10 @@ const figs = (arr, cls = '') => `<div class="figs ${cls}">${arr.map(f => `<figur
 const pdfBtn = f => f ? `<a class="btn" href="${esc(f)}" target="_blank" rel="noopener">原檔 PDF</a>` : '';
 const href = (...p) => '#' + p.map(encodeURIComponent).join('/');
 const groups = [...new Set(業務.map(b => b.分類))];
+const 入口表 = typeof 入口 === 'undefined' ? [] : 入口;
+const crumb = (...xs) => `<p class="crumb"><a href="#">首頁</a>${xs.map(([t, h]) => ' › ' + (h ? `<a href="${h}">${esc(t)}</a>` : esc(t))).join('')}</p>`;
+/* 流程圖：步驟方塊＋箭頭，判斷步驟可帶分支 */
+const flowChart = steps => `<div class="flow">${steps.map((x, i) => `${i ? '<div class="farrow">↓</div>' : ''}<div class="fstep${x.判斷 ? ' q' : ''}"><b>${x.判斷 ? '◇ ' : ''}${esc(x.標題)}</b>${x.說明 ? `<small>${esc(x.說明)}</small>` : ''}${x.分支 ? `<div class="fbr">${x.分支.map(y => `<div><b>${esc(y.條件)}</b>${esc(y.結果)}</div>`).join('')}</div>` : ''}</div>`).join('')}</div>`;
 const 現行法規 = typeof 法規全文 === 'undefined' ? [] : 法規全文;
 const 歷史法規 = typeof 歷史法規全文 === 'undefined' ? [] : 歷史法規全文;
 const 法規表 = [...現行法規, ...歷史法規];
@@ -250,57 +286,115 @@ const toolTile = t => `<div class="tool"><b>${esc(t.名稱)}</b><small>${esc(t.�
 
 /* ---------- 選單 ---------- */
 function renderNav(active) {
+  active = active || '';
   const on = k => active === k ? ' class="on"' : '';
-  const grp = (title, items, openIf) => `<details${openIf ? ' open' : ''}><summary>${esc(title)}</summary>${items}</details>`;
+  const grpLink = (h, name, open, isOn, cnt) => `<a href="${h}" class="grp${open ? ' open' : ''}${isOn ? ' on' : ''}">${esc(name)}${cnt != null ? `<span class="cnt">${cnt}</span>` : ''}</a>`;
+  const cur = byId(業務, active);
+  const curG = cur ? cur.分類 : active.startsWith('入口/') ? active.slice(3) : null;
   let h = `<a href="#"${on('')}>首頁</a>`;
-  h += `<div class="sec">作業指引</div>`;
+  h += `<div class="sec">辦案件</div>`;
   for (const g of groups) {
-    const bs = 業務.filter(b => b.分類 === g);
-    h += grp(g, bs.map(b => `<a href="${href(b.id)}"${on(b.id)}>${esc(b.名稱)}</a>`).join(''), bs.some(b => b.id === active));
+    const bs = 業務.filter(b => b.分類 === g), open = g === curG;
+    h += grpLink(href('入口', g), g, open, active === '入口/' + g, bs.length);
+    if (open) h += `<div class="sub">${bs.map(b => `<a href="${href(b.id)}"${on(b.id)}>${esc(b.名稱)}</a>`).join('')}</div>`;
   }
-  h += `<div class="sec">函釋沿革</div>`;
+  h += `<div class="sec">查依據</div>`;
+  const inTopic = active === '沿革' || active.startsWith('沿革/') || active === '函釋';
   const catLink = c => `<a href="${href('沿革', c)}"${on('沿革/' + c)}>${esc(c)}<span class="cnt">${沿革表.filter(t => t.分類 === c).length}</span></a>`;
-  for (const g of 分組) {
-    const open = g.分類.some(c => active === '沿革/' + c) || g === 分組[0];
-    h += grp(g.名稱, g.分類.map(catLink).join(''), open);
-  }
-  h += `<a href="#函釋"${on('函釋')}>全部函釋（依日期）<span class="cnt">${函釋.length}</span></a>`;
-  h += `<div class="sec">法規</div>`;
-  h += 現行法規.map(L => `<a href="${artHref(L.id)}"${on('法規全文/' + L.id)}>${esc(L.名稱)}</a>`).join('');
-  h += 法規函釋.filter(l => l.類型 === '法規').map(l => `<a href="${href('法規', l.id)}"${on('法規/' + l.id)}>${esc(l.名稱.replace(/（.*?）/g, ''))}</a>`).join('');
-  h += `<a href="#歷史法規"${on('歷史法規') || (active || '').startsWith('法規全文/h') ? ' class="on"' : ''}>歷史法規沿革</a>`;
-  h += `<div class="sec">其他</div><a href="#小工具"${on('小工具')}>小工具</a>${手冊表.length ? `<a href="#手冊"${on('手冊')}>操作手冊</a>` : ''}<a href="#共作區"${on('共作區')}>共作區（投稿・經驗分享）</a>`;
-  if (次要分類.length) h += `<details class="minor"${次要分類.some(c => active === '沿革/' + c) ? ' open' : ''}><summary>其他函釋</summary>${次要分類.map(catLink).join('')}</details>`;
+  h += grpLink('#沿革', '函釋沿革', inTopic, active === '沿革', 沿革表.length);
+  if (inTopic) h += `<div class="sub">${分組.map(g => `<div class="subh">${esc(g.名稱)}</div>${g.分類.map(catLink).join('')}`).join('')}${次要分類.length ? `<div class="subh">其他函釋</div>${次要分類.map(catLink).join('')}` : ''}<div class="subh">　</div><a href="#函釋"${on('函釋')}>全部函釋（依日期）<span class="cnt">${函釋.length}</span></a></div>`;
+  const inLaw = active === '法規' || active.startsWith('法規全文/') || active.startsWith('法規/') || active === '歷史法規';
+  h += grpLink('#法規全文', '法規全文', inLaw, active === '法規');
+  if (inLaw) h += `<div class="sub">${現行法規.map(L => `<a href="${artHref(L.id)}"${on('法規全文/' + L.id)}>${esc(L.名稱)}</a>`).join('')}${法規函釋.filter(l => l.類型 === '法規').map(l => `<a href="${href('法規', l.id)}"${on('法規/' + l.id)}>${esc(l.名稱.replace(/（.*?）/g, ''))}</a>`).join('')}<a href="#歷史法規"${active === '歷史法規' || active.startsWith('法規全文/h') ? ' class="on"' : ''}>歷史法規沿革</a></div>`;
+  h += `<div class="sec">工具與資源</div><a href="#小工具"${on('小工具')}>小工具</a>${手冊表.length ? `<a href="#手冊"${on('手冊')}>操作手冊</a>` : ''}<a href="#共作區"${on('共作區')}>共作區（投稿・經驗分享）</a>`;
   $('#nav').innerHTML = h;
   $('#nav').classList.remove('open');
 }
 
 /* ---------- 首頁 ---------- */
+const entryTile = g => { const e = byId(入口表.map(x => ({ ...x, id: x.分類 })), g); const n = 業務.filter(b => b.分類 === g).length;
+  return `<a class="tile entry-tile" href="${href('入口', g)}"><b>${esc(g)} →</b><small>${esc(e ? e.說明 : '')}（${n} 項）</small></a>`; };
 function renderHome() {
   $('#main').innerHTML = `
     <div class="card hero">
       <h2>測量入口網</h2>
-      <p class="lead">查業務怎麼辦、函釋怎麼演變、法條怎麼寫。上方搜尋框可以一次找全部。</p>
+      <p class="lead">先選要辦的業務，一步步點選就會帶到對應的作業指引；要查依據再看函釋沿革和法規。上方搜尋框可以一次找全部。</p>
       <div class="stats"><span><b>${業務.length}</b>項作業指引</span><span><b>${沿革表.length}</b>個沿革主題</span><span><b>${函釋.length}</b>則函釋</span><span><b>${法規表.reduce((n, L) => n + L.條.length, 0)}</b>條法規條文</span></div>
+    </div>
+    <div class="card"><h3 class="card-h">我要辦什麼？</h3>
+      <div class="grid">${groups.map(entryTile).join('')}</div>
+    </div>
+    <div class="card"><h3 class="card-h">查依據</h3>
       <div class="big">
-        <a href="${href(業務[0].id)}"><b>作業指引</b><small>${業務.length} 項業務：應備文件、步驟、注意事項、收費</small></a>
-        <a href="${href('沿革', 沿革分類[0])}"><b>函釋沿革</b><small>${沿革表.length} 個主題、${函釋.length} 則函釋，新舊見解一條線看清楚</small></a>
-        <a href="${artHref(現行法規[0].id)}"><b>法規全文</b><small>${現行法規.length} 部現行法規，可逐條查詢；另有歷史法規沿革</small></a>
+        <a href="#沿革"><b>函釋沿革</b><small>${沿革表.length} 個主題、${函釋.length} 則函釋，新舊見解一條線看清楚</small></a>
+        <a href="#法規全文"><b>法規全文</b><small>${現行法規.length} 部現行法規逐條查詢，條文下方直接連到解釋函</small></a>
+        <a href="#函釋"><b>全部函釋（依日期）</b><small>依發文日期瀏覽、篩選</small></a>
       </div>
     </div>
-    <div class="card"><h3 class="card-h">作業指引</h3>
-      ${groups.map(g => `<p class="meta" style="margin:10px 0 4px">${esc(g)}</p><div class="grid">${業務.filter(b => b.分類 === g).map(b => tile(href(b.id), b.名稱)).join('')}</div>`).join('')}
-    </div>
-    <div class="card"><h3 class="card-h">函釋沿革</h3>
-      ${分組.map(g => `<div class="group-h">${esc(g.名稱)}</div><div class="grid">${g.分類.map(c => tile(href('沿革', c), c, `${沿革表.filter(t => t.分類 === c).length} 個主題・${new Set(沿革表.filter(t => t.分類 === c).flatMap(t => t.項目)).size} 則`)).join('')}</div>`).join('')}
-    </div>
     <div class="card"><h3 class="card-h">最近的函釋</h3>
-      ${函釋.filter(l => l.日期 && l.效力 !== '已停止適用').sort(byDate).slice(0, 6).map(l => `<a class="tile" style="margin-bottom:8px" href="${href('函釋', l.id)}"><span class="date">${rocDate(l.日期)}</span>${esc(l.名稱)}${lvBadge(l)}<small>${esc(l.要旨 || '')}</small></a>`).join('')}
+      ${函釋.filter(l => l.日期 && l.效力 !== '已停止適用').sort(byDate).slice(0, 5).map(l => `<a class="tile" style="margin-bottom:8px" href="${href('函釋', l.id)}"><span class="date">${rocDate(l.日期)}</span>${esc(l.名稱)}${lvBadge(l)}<small>${esc(l.要旨 || '')}</small></a>`).join('')}
       <p class="meta"><a href="#函釋">看全部函釋 →</a></p>
     </div>
-    <div class="card"><h3 class="card-h">常用小工具</h3><div class="grid">${小工具.map(toolTile).join('')}</div></div>
-    <div class="card"><h3 class="card-h">共作區</h3><p style="margin:0">有好用的公文、函釋或辦案經驗？<a href="#共作區">到共作區投稿或分享 →</a></p></div>
+    <div class="card"><h3 class="card-h">工具與資源</h3><div class="grid">${小工具.map(toolTile).join('')}</div>
+      <p class="meta" style="margin-top:10px">${手冊表.length ? `<a href="#手冊">操作手冊（${手冊表.length}）</a>・` : ''}<a href="#共作區">共作區：投稿公文、分享辦案經驗 →</a></p></div>
     <p class="meta">正式作業前，請以最新法規、函釋及所內規定為準。函釋互相衝突時，以發文日期較新者為準；其他縣市的函釋僅供參考。</p>`;
+}
+
+/* ---------- 整合入口 ---------- */
+function guideHtml(e, path) {
+  let q = e.問題, h = '', d = 0;
+  while (q) {
+    const pick = path[d];
+    h += `<div class="gq"><b>${d + 1}. ${esc(q.問)}</b><div class="gopts${pick != null ? ' done' : ''}">${q.選項.map((o, i) => `<button class="gopt${pick === i ? ' on' : ''}" data-d="${d}" data-i="${i}">${esc(o.答)}</button>`).join('')}</div></div>`;
+    if (pick == null || !q.選項[pick]) break;
+    const o = q.選項[pick];
+    if (o.問題) { q = o.問題; d++; continue; }
+    const b = byId(業務, o.到);
+    h += `<div class="gres">${o.結論 ? `<div class="note" style="margin-top:0">${esc(o.結論)}</div>` : ''}${o.說明 ? `<p>${esc(o.說明)}</p>` : ''}${o.提醒 ? `<div class="key hl">${esc(o.提醒)}</div>` : ''}
+      ${b ? `<a class="tile go" href="${href(b.id)}">${o.結論 ? '之後請看：' : '請看 → '}${esc(b.名稱)}<small>${esc(b.簡介 || '')}</small></a>` : ''}</div>`;
+    break;
+  }
+  return h;
+}
+function renderEntry(e, pathStr) {
+  const g = e.分類, bs = 業務.filter(b => b.分類 === g);
+  const manuals = 手冊表.filter(m => (m.業務 || []).some(i => bs.some(b => b.id === i)));
+  const cats = (e.沿革 || []).filter(c => 沿革表.some(t => t.分類 === c));
+  let path = (pathStr || '').split('.').filter(x => x !== '').map(Number);
+  $('#main').innerHTML = `<div class="card">${crumb([g])}
+      <span class="tag">整合入口</span><h2>${esc(g)}</h2><p class="lead">${esc(e.說明)}</p>
+      <div class="guide"><b class="lbl">依需求點選，帶你到對應的作業指引</b><div id="guide"></div></div>
+    </div>
+    <div class="card"><h3 class="card-h">這一類的全部作業</h3>
+      ${bs.map(b => `<a class="tile" style="margin-bottom:8px" href="${href(b.id)}">${esc(b.名稱)}<small>${esc((b.簡介 || '').slice(0, 70))}${(b.簡介 || '').length > 70 ? '…' : ''}</small></a>`).join('')}
+      ${manuals.length ? `<h4>操作手冊</h4><div class="grid">${manuals.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div>` : ''}
+      ${cats.length ? `<h4>相關函釋沿革</h4><div class="grid">${cats.map(c => tile(href('沿革', c), c, `${沿革表.filter(t => t.分類 === c).length} 個主題`)).join('')}</div>` : ''}
+    </div>`;
+  const box = $('#guide');
+  const draw = () => { box.innerHTML = guideHtml(e, path); };
+  box.addEventListener('click', ev => {
+    const btn = ev.target.closest('.gopt'); if (!btn) return;
+    path = [...path.slice(0, +btn.dataset.d), +btn.dataset.i];
+    history.replaceState(null, '', href('入口', g, path.join('.')));
+    draw();
+  });
+  draw();
+}
+
+/* ---------- 函釋沿革、法規總覽 ---------- */
+function renderTopicHub() {
+  $('#main').innerHTML = `<div class="card">${crumb(['函釋沿革'])}<span class="tag">查依據</span><h2>函釋沿革</h2>
+    <p class="meta">講同一件事的函釋串成一個主題，最上面是現行見解。先選分類，再看主題。</p>
+    ${分組.map(g => `<div class="group-h">${esc(g.名稱)}</div><div class="grid">${g.分類.map(c => tile(href('沿革', c), c, `${沿革表.filter(t => t.分類 === c).length} 個主題・${new Set(沿革表.filter(t => t.分類 === c).flatMap(t => t.項目)).size} 則`)).join('')}</div>`).join('')}
+    ${次要分類.length ? `<div class="group-h">其他函釋（與測量無直接關係）</div><div class="grid">${次要分類.map(c => tile(href('沿革', c), c)).join('')}</div>` : ''}
+    <p class="meta" style="margin-top:14px"><a href="#函釋">依日期看全部 ${函釋.length} 則函釋 →</a></p></div>`;
+}
+function renderLawHub() {
+  $('#main').innerHTML = `<div class="card">${crumb(['法規全文'])}<span class="tag">查依據</span><h2>法規全文</h2>
+    <p class="meta">逐條查詢；條文下方「解釋函」可直接連到相關函釋沿革。</p>
+    <div class="grid">${現行法規.map(L => tile(artHref(L.id), L.名稱, `${L.條.length} 條`)).join('')}</div>
+    <div class="group-h">其他法規（摘要）</div><div class="grid">${法規函釋.filter(l => l.類型 === '法規').map(l => tile(href('法規', l.id), l.名稱)).join('')}</div>
+    <div class="group-h">已廢止</div><div class="grid">${tile('#歷史法規', '歷史法規沿革', '已廢止法規的演變，接到現行條文')}</div></div>`;
 }
 
 /* ---------- 作業指引 ---------- */
@@ -318,11 +412,12 @@ function renderItem(b) {
   $('#main').innerHTML = `
     <div class="card">
       <div class="toolbar"><button onclick="document.querySelectorAll('main details').forEach(d=>d.open=true);print()">列印</button></div>
-      <span class="tag">${esc(b.分類)}</span>
+      ${crumb([b.分類, href('入口', b.分類)])}<span class="tag">${esc(b.分類)}</span>
       <h2>${esc(b.名稱)}</h2>
       ${b.簡介 ? `<p class="lead">${esc(b.簡介)}</p>` : ''}
       ${b.重點 && b.重點.length ? `<div class="key hl"><b class="lbl">特別注意</b>${keyList(b.重點)}</div>` : ''}
       ${b.注意 && b.注意.length ? `<div class="key"><b class="lbl">注意事項</b>${list(b.注意)}</div>` : ''}
+      ${b.流程 && b.流程.length ? `<h4>流程圖</h4>${flowChart(b.流程)}` : ''}
       ${b.步驟 && b.步驟.length ? `<h4>作業步驟</h4>${list(b.步驟, 'ol')}` : ''}
       ${b.文件 && b.文件.length ? `<h4>文件</h4>${list(b.文件)}` : ''}
       ${b.經驗 && b.經驗.length ? `<h4>實務經驗與案例</h4>${list(b.經驗)}` : ''}
@@ -359,7 +454,7 @@ function topicArts(t) {
 }
 function renderTopics(cat, focus) {
   const ts = 沿革表.filter(t => t.分類 === cat);
-  $('#main').innerHTML = `<div class="card"><span class="tag">函釋沿革</span><h2>${esc(cat)}</h2>
+  $('#main').innerHTML = `<div class="card">${crumb(['函釋沿革', '#沿革'], [cat])}<span class="tag">函釋沿革</span><h2>${esc(cat)}</h2>
     <p class="meta">同一件事的函釋串成一條線：最上面是現行見解，往下是較舊的函釋。函釋互相衝突時，以發文日期較新者為準；標「參考」的是其他縣市的見解。</p>
     ${ts.length > 1 ? `<div class="grid">${ts.map(t => tile(href('沿革', cat, t.id), t.名稱)).join('')}</div>` : ''}</div>
     ${ts.map(t => topicBlock(t, t.id === focus)).join('')}`;
@@ -399,7 +494,7 @@ function renderLawEntry(l) {
 function renderLawText(L, focus) {
   const chapters = [...new Set(L.條.map(a => a.章))].filter(Boolean);
   $('#main').innerHTML = `<div class="card">
-    <span class="tag">${L.歷史 ? '歷史法規' : '法規全文'}</span><h2>${esc(L.名稱)}</h2>
+    ${crumb(['法規全文', '#法規全文'], [L.名稱])}<span class="tag">${L.歷史 ? '歷史法規' : '法規全文'}</span><h2>${esc(L.名稱)}</h2>
     ${L.歷史 ? `<div class="banner">本法規已廢止（${esc(L.狀態)}），僅供了解沿革。<a href="#歷史法規">回歷史法規沿革</a></div>` : ''}
     <p class="meta">${esc(L.版本)}<br>共 ${L.條.length} 條。本頁為內部整理版本，正式條文請以全國法規資料庫為準。</p>
     <input id="lawq" class="lawq" type="search" placeholder="在本法規內搜尋（例：界標、撤回、法定空地）">
@@ -456,7 +551,7 @@ function renderCollab() {
 function renderManual(m) {
   const biz = (m.業務 || []).map(i => byId(業務, i)).filter(Boolean);
   $('#main').innerHTML = `<div class="card">
-    <span class="tag">操作手冊・${esc(m.分類)}</span><h2>${esc(m.名稱)}</h2>
+    ${crumb(['操作手冊', '#手冊'], [m.名稱])}<span class="tag">操作手冊・${esc(m.分類)}</span><h2>${esc(m.名稱)}</h2>
     <p class="lead">${esc(m.說明)}</p>
     <p>${m.網址 ? `<a class="btn primary" href="${esc(m.網址)}" target="_blank" rel="noopener">開啟網站</a> ` : ''}${pdfBtn(m.檔案)}</p>
     ${biz.length ? `<p class="meta">相關作業指引：${biz.map(b => `<a href="${href(b.id)}">${esc(b.名稱)}</a>`).join('、')}</p>` : ''}
@@ -569,14 +664,19 @@ function route() {
   if (b) active = b.id;
   else if (L) active = '法規全文/' + L.id;
   else if (law) active = '法規/' + law.id;
-  else if (id === '沿革') active = '沿革/' + (sub || 沿革分類[0]);
+  else if (id === '沿革') active = sub ? '沿革/' + sub : '沿革';
+  else if (id === '法規全文') active = '法規';
+  else if (id === '入口' && byId(入口表.map(x => ({ id: x.分類 })), sub)) active = '入口/' + sub;
   else if (['函釋', '歷史法規', '小工具', '共作區', '手冊'].includes(id)) active = id;
   renderNav(active);
   window.scrollTo(0, 0);
   if (b) renderItem(b);
   else if (L) renderLawText(L, sub2);
   else if (law) renderLawEntry(law);
-  else if (id === '沿革') renderTopics(sub || 沿革分類[0], sub2);
+  else if (id === '沿革' && sub) renderTopics(sub, sub2);
+  else if (id === '沿革') renderTopicHub();
+  else if (id === '法規全文') renderLawHub();
+  else if (id === '入口' && 入口表.find(x => x.分類 === sub)) renderEntry(入口表.find(x => x.分類 === sub), sub2);
   else if (id === '函釋' || id === '法規函釋') renderAllRulings(sub);
   else if (id === '歷史法規') renderHistory();
   else if (id === '小工具') renderTools();
