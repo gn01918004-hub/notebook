@@ -21,6 +21,11 @@ for (const l of 法規函釋) for (const r of l.條文 || []) if (!art(r)) bad.p
 for (const l of 法規函釋) if (l.類型 !== '法規' && !l.層級) bad.push('缺層級 ' + l.id);
 const file = (p, who) => { if (p && !fs.existsSync(p)) bad.push(who + ' 找不到檔案 ' + p); };
 for (const b of 業務) for (const g of b.圖解 || []) { file(g.檔案, b.id); for (const f of g.圖) file(f.src, b.id); }
+if (typeof 入口 !== 'undefined') {
+  const walk = (q, who) => { for (const o of q.選項) { if (o.到 && !bids.has(o.到)) bad.push('入口 ' + who + ' 到 ' + o.到); if (o.問題) walk(o.問題, who); else if (!o.到 && !o.結論) bad.push('入口 ' + who + ' 選項沒有去處 ' + o.答); } };
+  for (const e of 入口) { if (!業務.some(b => b.分類 === e.分類)) bad.push('入口 分類不存在 ' + e.分類); walk(e.問題, e.分類); }
+  for (const g of new Set(業務.map(b => b.分類))) if (!入口.some(e => e.分類 === g)) bad.push('業務分類缺入口 ' + g);
+}
 if (typeof 操作手冊 !== 'undefined') {
   if (new Set(操作手冊.map(m => m.id)).size !== 操作手冊.length) bad.push('操作手冊 duplicate id');
   for (const m of 操作手冊) { file(m.檔案, m.id); for (const i of m.業務 || []) if (!bids.has(i)) bad.push('手冊 ' + m.id + ' 業務 ' + i);
