@@ -428,7 +428,7 @@ function renderLawHub() {
 /* ---------- 作業指引 ---------- */
 function renderItem(b) {
   const lawIds = [...(b.法規 || [])];
-  if (b.收費 && !lawIds.includes('收費標準')) lawIds.push('收費標準');
+  if ((b.收費 || b.收費同) && !lawIds.includes('收費標準')) lawIds.push('收費標準');
   const laws = lawIds.map(id => byId(法規函釋, id)).filter(Boolean);
   const arts = (b.條文 || []).map(findArt).filter(x => x && x.a);
   const topics = 沿革表.filter(t => (t.業務 || []).includes(b.id) || t.項目.some(i => lawIds.includes(i) && i !== '收費標準'));
@@ -436,8 +436,10 @@ function renderItem(b) {
   const rel = (b.相關業務 || []).map(id => byId(業務, id)).filter(Boolean);
   const manuals = 手冊表.filter(m => (m.業務 || []).includes(b.id));
   const place = placeOf(b.id), isCommon = b.分類 === '共通事項';
-  const missing = isCommon ? [] : [['文件', b.文件], ['作業步驟', b.步驟], ['注意事項', b.注意], ['收費', b.收費]].filter(([, v]) => !v || !v.length).map(([k]) => k);
-  const fees = b.收費 && b.收費.length ? `<div class="fees">${b.收費.map(f => `<div class="fee"><b>${esc(f.項目)}</b>${list(f.內容)}</div>`).join('')}</div>` : '';
+  const feeSrc = b.收費同 && byId(業務, b.收費同);
+  const feeList = b.收費 || (feeSrc && feeSrc.收費);
+  const fees = feeList && feeList.length ? (feeSrc ? `<p class="meta">同「<a href="${href(feeSrc.id)}">${esc(feeSrc.名稱)}</a>」：</p>` : '') + `<div class="fees">${feeList.map(f => `<div class="fee"><b>${esc(f.項目)}</b>${list(f.內容)}</div>`).join('')}</div>` : '';
+  const missing = isCommon ? [] : [['應備文件', b.文件], ['作業步驟', b.步驟 || b.流程], ['注意事項', b.注意 || b.重點], ['收費', feeList]].filter(([, v]) => !v || !v.length).map(([k]) => k);
   $('#main').innerHTML = `
     <div class="card">
       <div class="toolbar"><button onclick="document.querySelectorAll('main details').forEach(d=>d.open=true);print()">列印</button></div>
@@ -448,7 +450,8 @@ function renderItem(b) {
       ${b.注意 && b.注意.length ? `<div class="key"><b class="lbl">注意事項</b>${list(b.注意)}</div>` : ''}
       ${b.流程 && b.流程.length ? `<h4>流程圖</h4>${flowChart(b.流程)}` : ''}
       ${b.步驟 && b.步驟.length ? `<h4>作業步驟</h4>${list(b.步驟, 'ol')}` : ''}
-      ${b.文件 && b.文件.length ? `<h4>文件</h4>${list(b.文件)}` : ''}
+      ${b.文件 && b.文件.length ? `<h4>應備文件</h4>${list(b.文件)}` : ''}
+      ${b.核發文件 && b.核發文件.length ? `<h4>核發文件</h4>${list(b.核發文件)}` : ''}
       ${!isCommon && 共通.辦理.length ? `<div class="common"><b>辦理中遇到：</b>${bizBtns(共通.辦理)}</div>` : ''}
       ${b.經驗 && b.經驗.length ? `<h4>實務經驗與案例</h4>${list(b.經驗)}` : ''}
       ${b.圖解 && b.圖解.length ? `<h4>圖解</h4>${b.圖解.map((g, i) => `<details class="fold"${i ? '' : ' open'}><summary>${esc(g.標題)} <span class="meta">（${g.圖.length} 張，點圖看大圖）</span></summary><div>${g.檔案 ? `<p>${pdfBtn(g.檔案)}</p>` : ''}${figs(g.圖)}</div></details>`).join('')}` : ''}
@@ -459,7 +462,7 @@ function renderItem(b) {
         ${arts.map(artRef).join('')}${laws.map(l => lawBlock(l)).join('')}</div></details>` : ''}
       ${tools.length ? `<h4>相關小工具</h4><div class="grid">${tools.map(toolTile).join('')}</div>` : ''}
       ${rel.length ? `<h4>相關業務</h4><div class="grid">${rel.map(r => tile(href(r.id), r.名稱)).join('')}</div>` : ''}
-      ${b.收費 ? `<div class="note">${共同注意.map(esc).join('<br>')}</div>` : ''}
+      ${feeList ? `<div class="note">${共同注意.map(esc).join('<br>')}</div>` : ''}
       ${missing.length ? `<p class="todo">尚待補充：${missing.join('、')}</p>` : ''}
     </div>`;
 }
@@ -614,7 +617,8 @@ let 搜尋索引 = null;
 function buildIndex() {
   const idx = [];
   const add = (sec, title, body, h, extra) => idx.push({ sec, title, body, h, extra, nt: norm(title), nb: norm(body) });
-  for (const b of 業務) add('作業指引', b.名稱, textOf(b) + (b.收費 ? '　收費' : '') + (b.文件 ? '　文件' : ''), href(b.id));
+  for (const b of 業務) add('作業指引', b.名稱, textOf(b) + (b.收費 ? '　收費' : '') + (b.文件 ? '　文件' : '') + (b.流程 ? '　流程圖' : ''), href(b.id));
+  for (const e of 入口表) add('作業指引', e.分類 + '（整合入口、流程圖）', textOf(e), href('入口', e.分類));
   for (const t of 沿革表) add('函釋沿革', t.名稱, textOf(t), href('沿革', t.分類, t.id));
   for (const l of 法規函釋) add('函釋與法規', (l.日期 ? rocDate(l.日期) + ' ' : '') + l.名稱, textOf(l), l.類型 === '法規' ? href('法規', l.id) : href('函釋', l.id), { law: l });
   for (const L of 法規表) for (const a of L.條) add('法規條文', L.名稱 + ' ' + artLabel(a.號), (a.標題 || '') + ' ' + a.內容, artHref(L.id, a.號), { old: L.歷史 });
