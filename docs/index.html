@@ -435,11 +435,11 @@ function renderItem(b) {
   const tools = (b.工具 || []).map(id => byId(小工具, id)).filter(Boolean);
   const rel = (b.相關業務 || []).map(id => byId(業務, id)).filter(Boolean);
   const manuals = 手冊表.filter(m => (m.業務 || []).includes(b.id));
-  const place = placeOf(b.id), isCommon = b.分類 === '共通事項';
+  const place = placeOf(b.id), isCommon = b.分類 === '共通事項', inner = !!b.內部作業;
   const feeSrc = b.收費同 && byId(業務, b.收費同);
   const feeList = b.收費 || (feeSrc && feeSrc.收費);
   const fees = feeList && feeList.length ? (feeSrc ? `<p class="meta">同「<a href="${href(feeSrc.id)}">${esc(feeSrc.名稱)}</a>」：</p>` : '') + `<div class="fees">${feeList.map(f => `<div class="fee"><b>${esc(f.項目)}</b>${list(f.內容)}</div>`).join('')}</div>` : '';
-  const missing = isCommon ? [] : [['應備文件', b.文件], ['作業步驟', b.步驟 || b.流程], ['注意事項', b.注意 || b.重點], ['收費', feeList]].filter(([, v]) => !v || !v.length).map(([k]) => k);
+  const missing = isCommon ? [] : [...(inner ? [] : [['應備文件', b.文件]]), ['作業步驟', b.步驟 || b.流程], ['注意事項', b.注意 || b.重點], ...(inner ? [] : [['收費', feeList]])].filter(([, v]) => !v || !v.length).map(([k]) => k);
   $('#main').innerHTML = `
     <div class="card">
       <div class="toolbar"><button onclick="document.querySelectorAll('main details').forEach(d=>d.open=true);print()">列印</button></div>
@@ -452,7 +452,8 @@ function renderItem(b) {
       ${b.步驟 && b.步驟.length ? `<h4>作業步驟</h4>${list(b.步驟, 'ol')}` : ''}
       ${b.文件 && b.文件.length ? `<h4>應備文件</h4>${list(b.文件)}` : ''}
       ${b.核發文件 && b.核發文件.length ? `<h4>核發文件</h4>${list(b.核發文件)}` : ''}
-      ${!isCommon && 共通.辦理.length ? `<div class="common"><b>辦理中遇到：</b>${bizBtns(共通.辦理)}</div>` : ''}
+      ${b.繳交成果 && b.繳交成果.length ? `<h4>送審與繳交成果</h4>${list(b.繳交成果)}` : ''}
+      ${!isCommon && !inner && 共通.辦理.length ? `<div class="common"><b>辦理中遇到：</b>${bizBtns(共通.辦理)}</div>` : ''}
       ${b.經驗 && b.經驗.length ? `<h4>實務經驗與案例</h4>${list(b.經驗)}` : ''}
       ${b.圖解 && b.圖解.length ? `<h4>圖解</h4>${b.圖解.map((g, i) => `<details class="fold"${i ? '' : ' open'}><summary>${esc(g.標題)} <span class="meta">（${g.圖.length} 張，點圖看大圖）</span></summary><div>${g.檔案 ? `<p>${pdfBtn(g.檔案)}</p>` : ''}${figs(g.圖)}</div></details>`).join('')}` : ''}
       ${manuals.length ? `<h4>操作手冊</h4><div class="grid">${manuals.map(m => tile(href('手冊', m.id), m.名稱, m.說明)).join('')}</div>` : ''}
@@ -567,8 +568,8 @@ function renderCollab() {
   $('#main').innerHTML = `<div class="card"><span class="tag">共作區</span><h2>一起充實入口網</h2>
     <p class="lead">手邊有好用的公文、函釋、會議紀錄，或是辦案的經驗，歡迎分享。</p>
     <div class="big" style="margin-top:12px">
-      ${card('資料投稿', '上傳 PDF、Word 或圖片（函釋、公文、會議紀錄、作業範本）。需登入 Google 帳號。', c.投稿表單, '我要投稿')}
-      ${card('經驗分享', '寫下辦案遇到的狀況與處理方式，幫新同事少走冤枉路。需登入 Google 帳號。', c.經驗表單, '分享經驗')}
+      ${card('資料投稿', '可直接上傳 PDF、Word、Excel、圖片或 ZIP 壓縮檔（函釋、公文、會議紀錄、作業手冊、表格範本；多個檔案可一次上傳或先壓縮成 ZIP）。上傳檔案需登入 Google 帳號。', c.投稿表單, '我要投稿')}
+      ${card('經驗分享', '寫下辦案遇到的狀況與處理方式，幫新同事少走冤枉路；有相關照片或文件也可以附上。需登入 Google 帳號。', c.經驗表單, '分享經驗')}
     </div>
     <h4>投稿後會怎麼處理</h4>
     <ol>
@@ -576,7 +577,8 @@ function renderCollab() {
       <li>管理者整理：去除個資、確認是否仍有效、與既有函釋比對新舊。</li>
       <li>整理後放進對應的作業指引、函釋沿革或「實務經驗與案例」。</li>
     </ol>
-    <div class="note">請勿在投稿中填寫民眾姓名、身分證號、地號等個資；可改寫成「某甲」「○○段○○地號」。</div>
+    <div class="note">請勿在投稿中填寫民眾姓名、身分證號、地號等個資；可改寫成「某甲」「○○段○○地號」。附件中的公文若有承辦人姓名、電話也沒關係，整理時會刪除，不會公開。</div>
+    <p class="meta">沒有 Google 帳號或檔案太大無法上傳時，請把檔案交給測量課管理者轉交整理。</p>
   </div>`;
 }
 
