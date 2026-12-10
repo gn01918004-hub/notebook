@@ -54,8 +54,8 @@ for (const b of 業務) {
   const miss = [];
   if (!b.流程) miss.push('流程圖');
   if (!b.步驟 && !b.流程) miss.push('作業步驟');
-  if (!b.文件) miss.push('應備文件');
-  if (!b.收費 && !b.收費同) miss.push('收費');
+  if (!b.文件 && !b.內部作業) miss.push('應備文件');
+  if (!b.收費 && !b.收費同 && !b.內部作業) miss.push('收費');
   if (!b.注意 && !b.重點) miss.push('注意事項');
   if (miss.length) warn.push('缺 ' + miss.join('、') + '：' + b.id);
   for (const m of bizText(b).matchAll(/見「([^」]+)」/g)) if (!names.has(m[1])) warn.push('引用名稱對不上：' + b.id + ' 見「' + m[1] + '」');
