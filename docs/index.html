@@ -229,7 +229,7 @@ const 手冊表 = typeof 操作手冊 === 'undefined' ? [] : 操作手冊;
 /* 項目開頭【標題】轉成粗體 */
 const keyList = arr => `<ul>${arr.map(x => `<li>${esc(x).replace(/^【(.+?)】/, '<b>$1</b>　')}</li>`).join('')}</ul>`;
 const figs = (arr, cls = '') => `<div class="figs ${cls}">${arr.map(f => `<figure><a href="${esc(f.src)}" target="_blank" rel="noopener" title="開新分頁看大圖"><img loading="lazy" src="${esc(f.src)}" alt="${esc(f.說明 || '')}"></a>${f.說明 ? `<figcaption>${esc(f.說明)}</figcaption>` : ''}</figure>`).join('')}</div>`;
-const pdfBtn = f => f ? `<a class="btn" href="${esc(f)}" target="_blank" rel="noopener">原檔 PDF</a>` : '';
+const pdfBtn = f => f ? `<a class="btn" href="${esc(f)}" target="_blank" rel="noopener">${/\.pdf$/i.test(f) ? '原檔 PDF' : '原檔下載（' + esc(f.split('.').pop().toUpperCase()) + '）'}</a>` : '';
 const href = (...p) => '#' + p.map(encodeURIComponent).join('/');
 const 大類表 = typeof 業務大類 === 'undefined' ? [{ 名稱: '作業指引', 項目: 業務.map(b => b.id) }] : 業務大類;
 const 共通 = typeof 共通事項 === 'undefined' ? { 辦理: [], 收費: [] } : 共通事項;
