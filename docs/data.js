@@ -21,7 +21,7 @@ const 小工具 = [
     id: 'easymap',
     名稱: '複丈費試算（內政部地籍圖資網路便民服務）',
     說明: '鑑界、分割、界址調整、新登記等費用試算。',
-    連結: 'https://easymap.land.moi.gov.tw/BSWeb/',
+    連結: 'https://easymap.moi.gov.tw/BSWeb/',
   },
   {
     id: 'law',
